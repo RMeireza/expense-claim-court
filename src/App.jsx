@@ -32,7 +32,11 @@ function drawVerdictPng(result) {
   const wrap = [];
   for (const line of lines) {
     let s = line;
-    while (s.length > 42) { wrap.push(s.slice(0, 42)); s = "  " + s.slice(42); }
+    while (s.length > 38) {
+      let cut = s.lastIndexOf(" ", 38);
+      if (cut < 20) cut = 38;
+      wrap.push(s.slice(0, cut)); s = "  " + s.slice(cut).trimStart();
+    }
     wrap.push(s);
   }
   const canvas = document.createElement("canvas");
