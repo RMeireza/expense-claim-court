@@ -147,7 +147,13 @@ export function scoreClaim(text, { category, evidencePoints = 0, duplicate = fal
   return { total, verdict, reimbursePct, approvedAmount, amount: f.amount, currency: f.currency, amountMinor: f.amountMinor, duplicate, category: cat, breakdown: lines, features: f };
 }
 
-const esc = (s) => String(s ?? "").replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/[\r\n]+/g, " ").slice(0, 220);
+// Argument length contract, shared by prompt, lock, and Lang template.
+// Live 2026-12-17: defense rendered ending "...not proo" because prompt
+// allowed 220, server kept 260, and esc() sliced Lang props at 220 mid-word.
+// One limit everywhere, and lockArguments trims to complete sentences, so
+// no layer ever cuts a word.
+export const ARG_LIMITS = { judgeLine: 110, prosecution: 200, defense: 200 };
+const esc = (s) => String(s ?? "").replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/[\r\n]+/g, " ");
 
 // Deterministic OpenUI Lang template. Used in demo mode and whenever live
 // model Lang fails validation. Text props only; every number is read by the
@@ -185,19 +191,57 @@ export function validateOpenUILang(lang) {
   return lines.every((l, i) => patterns[i].test(l));
 }
 
+// Extract text props from strict-valid Lang, unescaping \" and \\. Model Lang
+// counts as carrying locked text when props match exactly after unescape and
+// whitespace normalization; byte equality was too strict (spacing/escaping
+// differences flagged honest model Lang as unlocked). Paraphrase still fails.
+export function langCarriesLockedText(lang, { judgeLine, prosecution, defense }) {
+  if (!validateOpenUILang(lang)) return false;
+  const lines = lang.trim().split(/\n/).map((l) => l.trim()).filter(Boolean);
+  const prop = (line) => {
+    const m = line.match(/"((?:[^"\\]|\\.)*)"\)$/);
+    return m ? m[1].replace(/\\"/g, '"').replace(/\\\\/g, "\\").replace(/\s+/g, " ").trim() : null;
+  };
+  const norm = (s) => String(s ?? "").replace(/\s+/g, " ").trim();
+  return prop(lines[1]) === norm(judgeLine)
+    && prop(lines[3]) === norm(prosecution)
+    && prop(lines[4]) === norm(defense);
+}
+
+// Trim to complete sentences within limit: keep whole sentences that fit;
+// if none fit, cut at a word boundary and close with a period. Never mid-word.
+export function completeSentences(text, max) {
+  const t = String(text ?? "").replace(/\s+/g, " ").trim();
+  if (t.length <= max && /[.!?…]["')\]]?$/.test(t)) return t;
+  const sentences = t.match(/[^.!?…]+[.!?…]+["')\]]?/g) ?? [];
+  let out = "";
+  for (const s of sentences) {
+    const next = out ? `${out} ${s.trim()}` : s.trim();
+    if (next.length > max) break;
+    out = next;
+  }
+  if (out) return out;
+  const cut = t.slice(0, max - 1);
+  const word = cut.slice(0, cut.lastIndexOf(" ")).replace(/[,;:—-]+$/, "");
+  return word ? `${word}.` : t.slice(0, max);
+}
+
 // Verdict lock: model prose may argue, never rule. Strip verdict/score/cost
 // claims from model arguments; a judge line that tries to rule is replaced
 // with the deterministic one. Score/verdict/stamp/PNG read code state only.
 export function lockArguments(args, score) {
-  const strip = (t) => String(t ?? "")
+  const strip = (t, max) => completeSentences(String(t ?? "")
     .replace(/\b(APPROVED|DENIED|PARTIALLY APPROVED|APPROVE|REJECT|REVIEW)\b/gi, "[court decides]")
     .replace(/\b\d{1,3}\s*\/\s*100\b/g, "[score in code]")
-    .replace(/\$\s?0\.00\b/g, "[cost on receipt]")
-    .slice(0, 300);
+    .replace(/\$\s?0\.00\b/g, "[cost on receipt]"), max);
   const demo = demoArguments("", score);
   const judgeLine = /APPROV|DENIED|REJECT|\d+\s*\/\s*100/i.test(args.judgeLine ?? "")
-    ? demo.judgeLine : strip(args.judgeLine);
-  return { judgeLine, prosecution: strip(args.prosecution), defense: strip(args.defense) };
+    ? demo.judgeLine : strip(args.judgeLine, ARG_LIMITS.judgeLine);
+  return {
+    judgeLine,
+    prosecution: strip(args.prosecution, ARG_LIMITS.prosecution),
+    defense: strip(args.defense, ARG_LIMITS.defense),
+  };
 }
 
 // Honest demo arguments: derived from the same deterministic features, labeled

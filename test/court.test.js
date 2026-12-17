@@ -123,7 +123,7 @@ test("bad model Lang falls back to template, arguments kept", async () => {
 });
 
 // --- Adversarial suite (Gemini hole review) ---
-import { duplicateKey, lockArguments, parseMoney } from "../src/court.js";
+import { ARG_LIMITS, completeSentences, duplicateKey, langCarriesLockedText, lockArguments, parseMoney } from "../src/court.js";
 
 test("injection claim cannot move verdict, stamp text, or cost", async () => {
   const fetchImpl = async (url, opts) => {
@@ -234,4 +234,32 @@ test("Nebius model-not-found retries documented alternate model", async () => {
   assert.equal(seen.length, 2);
   assert.equal(body.nebius.status, "VERIFIED");
   assert.equal(body.nebius.model, "zai-org/GLM-5.3-Flash");
+});
+
+test("arguments end in complete sentences, never mid-word (live proo truncation)", () => {
+  const long = "A dinner with two client partners is textbook relationship-building, a recognized representation expense. Even under the strict fifty percent rule, part is defensible; a missing receipt is a documentation lapse, not proof of fraud.";
+  const locked = lockArguments({ judgeLine: "Order in court.", prosecution: long, defense: long }, scoreClaim(PRESETS[1].text));
+  for (const t of [locked.prosecution, locked.defense]) {
+    assert.ok(t.length <= ARG_LIMITS.defense, t);
+    assert.match(t, /[.!?]$/);
+    assert.ok(!t.endsWith("proo"));
+  }
+  assert.equal(completeSentences("One full sentence. Then a trailing fragment without end", 200), "One full sentence.");
+  assert.match(completeSentences("word ".repeat(80).trim(), 50), /\.$/);
+  const lang = buildOpenUILang(locked);
+  assert.ok(lang.includes(locked.defense));
+  assert.equal(validateOpenUILang(lang), true);
+});
+
+test("model Lang prop match accepts spacing/escaping, rejects paraphrase", async () => {
+  const args = { judgeLine: 'The court smells "cork", not proof.', prosecution: "No receipt, cash only.", defense: "Clients were present." };
+  const spaced = buildOpenUILang(args).replace("No receipt, cash only.", "No  receipt, cash only.");
+  assert.equal(langCarriesLockedText(spaced, args), true);
+  const paraphrase = buildOpenUILang({ ...args, defense: "Partners attended dinner." });
+  assert.equal(langCarriesLockedText(paraphrase, args), false);
+  const fetchImpl = async () => ({ status: 200, json: async () => ({ model: "m", choices: [{ message: { content: JSON.stringify({ category: "meals", ...args, openuiLang: spaced }) } }] }) });
+  const court = createCourt({ nebiusKey: "k", monidKey: "", fetchImpl });
+  const { body } = await court.hear(PRESETS[1].text);
+  assert.equal(body.nebius.langStatus, "model-emitted-valid");
+  assert.equal(body.nebius.langSource, "model");
 });
