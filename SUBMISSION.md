@@ -48,6 +48,6 @@ Try it: https://expense-claim-court.vercel.app
 7. Post the X draft with the demo video, then verify the entry shows as counted.
 
 ## Verification state at pack time
-- `npm test`: 23/23 pass (scoring, redaction, Lang validation, Monid price/cost shapes, demo/live/fallback, plus adversarial: prompt injection, PII egress spy, cap-trip partial evidence, malformed Lang, duplicate normalization, IDR minor-unit parsing).
+- `npm test`: 24/24 pass (scoring, redaction, Lang validation, Monid price/cost shapes, demo/live/fallback, plus adversarial: prompt injection, PII egress spy, cap-trip partial evidence, malformed Lang, duplicate normalization, IDR minor-unit parsing).
 - `npm run build`: production build passes.
 - Visual: `proof-demo-receipt.png` — demo-mode receipt rendered end-to-end (DENIED stamp, breakdown, honest DEMO labeling). LIVE verified Dec 17: Nebius zai-org/GLM-5.4 + Monid actual cost $0.0040, DENIED 40/100.

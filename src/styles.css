@@ -39,3 +39,24 @@ textarea { width: 100%; font: inherit; background: #171208; color: #f3ead8; bord
 .actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 18px; }
 .lang-proof { max-width: 640px; margin: 18px auto 0; font-size: 12.5px; color: #cbb98f; }
 .lang-proof pre { overflow-x: auto; background: #171208; border: 1px solid #4a3823; border-radius: 10px; padding: 12px; color: #e8dcc0; }
+
+.preset-active { outline: 2px solid #f59e0b; }
+.mutate-row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; font-size:12.5px; color:#cbb98f; }
+.exhibit { max-width:640px; margin:0 auto 14px; background:#fff8e1; color:#1a1a1a; border:2px dashed #b45309; border-radius:8px; padding:12px 16px; font-size:13px; }
+.exhibit h3 { margin:0 0 6px; letter-spacing:1.5px; font-size:13px; color:#92400e; }
+.exhibit p { margin:4px 0; overflow-wrap:anywhere; }
+.trial-grid { display:grid; grid-template-columns: minmax(0,460px) minmax(0,1fr); gap:16px; align-items:start; justify-content:center; }
+.lang-stream { background:#171208; border:1px solid #4a3823; border-radius:10px; padding:12px; font-size:12px; color:#cbb98f; min-width:0; }
+.lang-stream h3 { margin:0 0 8px; font-size:13px; color:#f3ead8; }
+.lang-stream pre { overflow-x:auto; white-space:pre-wrap; overflow-wrap:anywhere; color:#e8dcc0; margin:0; }
+@media (max-width:720px){ .trial-grid{grid-template-columns:1fr;} }
+.score-line.deduct { color:#b91c1c; font-weight:bold; }
+.score-equation { text-align:center; font-weight:bold; border:1px dashed #999; padding:8px 4px; }
+.png-payoff { max-width:520px; margin:18px auto 0; text-align:center; }
+.png-payoff img { width:100%; box-shadow:0 14px 34px rgba(0,0,0,.55); }
+.png-payoff figcaption { color:#cbb98f; font-size:12.5px; margin-top:8px; }
+.png-payoff a { color:#f59e0b; }
+.receipt-block, .judge-line { animation: printline .5s ease-out both; }
+.court-receipt .receipt-block:nth-of-type(2){animation-delay:.4s}.court-receipt .receipt-block:nth-of-type(3){animation-delay:.8s}
+.court-receipt .receipt-block:nth-of-type(4){animation-delay:1.2s}.court-receipt .receipt-block:nth-of-type(5){animation-delay:1.6s}
+@keyframes printline { from{opacity:0; transform:translateY(-8px);} to{opacity:1; transform:none;} }

@@ -18,7 +18,11 @@ function drawVerdictPng(result) {
     "-".repeat(38),
     ...result.score.breakdown.map((l) => `${l.label}  ${l.points > 0 ? "+" : ""}${l.points}`),
     `SCORE ${result.score.total}/100`,
-    `Evidence (Monid): ${result.evidence.status}${result.evidence.actualCostUsd != null ? " $" + result.evidence.actualCostUsd.toFixed(4) : ""} (${result.evidence.costSource ?? "cost source n/a"})`,
+    `EXHIBIT A (Monid): ${result.evidence.tool ?? result.evidence.provider}`,
+    `Query: ${result.evidence.query ?? ""}`,
+    result.evidence.snippet ? `Returned: ${result.evidence.snippet}` : `Evidence: ${result.evidence.status}`,
+    `Metered cost: ${result.evidence.actualCostUsd != null ? "$" + result.evidence.actualCostUsd.toFixed(4) : "not reported"}${result.evidence.callId ? " · call " + result.evidence.callId : ""}`,
+    `Math: ${result.score.breakdown.map((l) => (l.points > 0 ? "+" : "") + l.points).join(" ")} = ${result.score.total}/100 (LLM argues, code scores)`,
     `Duplicate: ${result.duplicate?.detected ? "YES" : "no"} · Lang: ${result.nebius.langStatus ?? result.nebius.langSource}`,
     `Reasoning (Nebius): ${result.nebius.status}`,
     "-".repeat(38),
@@ -44,10 +48,10 @@ function drawVerdictPng(result) {
   ctx.fillStyle = ctx.strokeStyle; ctx.font = "bold 30px monospace"; ctx.textAlign = "center";
   ctx.fillText(result.score.verdict, 0, 0);
   ctx.restore();
-  const a = document.createElement("a");
-  a.download = `verdict-${result.caseId}.png`;
-  a.href = canvas.toDataURL("image/png");
-  a.click();
+  // perforated tear edge
+  ctx.strokeStyle = "#999"; ctx.setLineDash([8, 6]); ctx.beginPath();
+  ctx.moveTo(16, canvas.height - 34); ctx.lineTo(canvas.width - 16, canvas.height - 34); ctx.stroke();
+  return canvas.toDataURL("image/png");
 }
 
 export default function App() {
@@ -57,17 +61,31 @@ export default function App() {
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
   const [step, setStep] = useState(0);
+  const [presetId, setPresetId] = useState(PRESETS[1].id);
+  const [elapsed, setElapsed] = useState(0);
+  const [pngUrl, setPngUrl] = useState(null);
+  const [langLines, setLangLines] = useState(0);
   const STEPS = ["Redacting PII before egress", "Monid evidence: pre-flight $0.01/hearing cap check", "Nebius argues + emits OpenUI Lang", "Deterministic gavel: code scores and stamps"];
   useEffect(() => {
     if (phase !== "hearing") return;
-    setStep(0);
-    const t = setInterval(() => setStep((v) => Math.min(v + 1, STEPS.length - 1)), 1600);
+    setStep(0); setElapsed(0);
+    const t0 = Date.now();
+    const t = setInterval(() => { setStep((v) => Math.min(v + 1, STEPS.length - 1)); setElapsed((Date.now() - t0) / 1000); }, 250);
     return () => clearInterval(t);
   }, [phase]);
+  // Lang print replay: reveal the emitted Lang line by line as the receipt
+  // prints. Honest label in UI: model emits in one response; this replays it.
+  useEffect(() => {
+    if (!result) { setLangLines(0); return; }
+    setLangLines(0);
+    const total = result.openuiLang.split("\n").length;
+    const t = setInterval(() => setLangLines((v) => { if (v >= total) { clearInterval(t); return v; } return v + 1; }), 420);
+    return () => clearInterval(t);
+  }, [result]);
   const paperRef = useRef(null);
 
   async function hear() {
-    setPhase("hearing"); setError(""); setResult(null); setCopied(false);
+    setPhase("hearing"); setError(""); setResult(null); setCopied(false); setPngUrl(null);
     try {
       const res = await fetch("/api/court", {
         method: "POST", headers: { "content-type": "application/json" },
@@ -83,6 +101,11 @@ export default function App() {
   }
 
   useEffect(() => { if (new URLSearchParams(window.location.search).has("auto")) hear(); }, []);
+  const activePreset = PRESETS.find((p) => p.id === presetId);
+  const presetEdited = activePreset && claim !== activePreset.text;
+  function mutatePreset() {
+    setClaim((c) => c.replace(/\$([\d,]+(?:\.\d{1,2})?)/, (m, n) => "$" + (Number(n.replace(/,/g, "")) + 40)) + " Plus a $40 tip added at the table.");
+  }
   const modeBadge = result
     ? result.mode === "LIVE" ? "🟢 LIVE · Nebius reasoning + Monid evidence"
       : result.mode === "PARTIAL" ? "🟡 PARTIAL · one live service, one fallback (see receipt)"
@@ -97,6 +120,7 @@ export default function App() {
           Your expense claim, tried in a thermal-receipt courtroom. Nebius argues the case and
           emits the OpenUI Lang docket, Monid brings live evidence with a real cost receipt,
           and deterministic code — not the model — delivers the verdict.
+          Every LLM answer should have to survive a thermal receipt printer.
           One structured docket replaces the 20-message finance back-and-forth.
           Structured/pasted claim text only — no receipt-photo OCR in this MVP.
         </p>
@@ -105,9 +129,13 @@ export default function App() {
       <section className="filing" aria-label="File a claim">
         <div className="presets">
           {PRESETS.map((p) => (
-            <button key={p.id} type="button" onClick={() => setClaim(p.text)}>{p.label}</button>
+            <button key={p.id} type="button" className={presetId === p.id ? "preset-active" : ""} onClick={() => { setPresetId(p.id); setClaim(p.text); }}>{p.label}</button>
           ))}
         </div>
+        <p className="mutate-row">
+          <button type="button" onClick={mutatePreset}>✏️ Mutate preset live (+$40 tip)</button>
+          <span>{presetEdited ? "✓ preset edited live — this hearing cannot be a cached preset" : "Edit one line or mutate, then call the court: proof it is not pre-recorded."}</span>
+        </p>
         <label htmlFor="claim">…or paste your own claim (emails, phones and card numbers are redacted before anything leaves the server)</label>
         <textarea id="claim" rows={4} maxLength={1200} value={claim} onChange={(e) => setClaim(e.target.value)} />
         <button className="hear" type="button" disabled={phase === "hearing" || claim.trim().length < 8} onClick={hear}>
@@ -126,24 +154,49 @@ export default function App() {
           {phase === "hearing" && (
             <ol className="printing" aria-live="polite">
               {STEPS.map((label, i) => <li key={label}>{i < step ? "✓" : i === step ? "⚖️" : "·"} {label}</li>)}
+              <li>⏱️ elapsed {elapsed.toFixed(1)}s — live Monid + Nebius calls, no fake instant jump</li>
             </ol>
           )}
           {result && (
             <>
-              <p className="mode-badge">{modeBadge}</p>
+              <p className="mode-badge">{modeBadge}<br />
+                <span>Nebius {result.nebius.model} argues both sides (prosecution vs defense) · issued {result.issuedAt}</span></p>
+              <section className="exhibit" aria-label="Monid evidence exhibit">
+                <h3>EXHIBIT A — MONID LIVE EVIDENCE</h3>
+                <p><b>Tool:</b> {result.evidence.tool} · <b>status:</b> {result.evidence.status}</p>
+                <p><b>Query:</b> “{result.evidence.query}”</p>
+                {result.evidence.snippet && <p><b>Returned:</b> {result.evidence.snippet}</p>}
+                {result.evidence.titles?.length > 0 && <p><b>Sources:</b> {result.evidence.titles.join(" · ")}</p>}
+                <p><b>Metered cost:</b> {result.evidence.actualCostUsd != null ? `$${result.evidence.actualCostUsd.toFixed(4)}` : "not reported (no estimate)"}
+                  {result.evidence.callId ? <> · <b>call:</b> {result.evidence.callId}</> : " · call id not returned by provider"}
+                  {result.evidence.latencyMs != null ? ` · ${result.evidence.latencyMs}ms` : ""} · cap $0.01/hearing, price-checked pre-flight</p>
+              </section>
+              <div className="trial-grid">
               <div className="paper">
                 <CourtContext.Provider value={result}>
-                  <Renderer library={courtLibrary} response={result.openuiLang} isStreaming={false} onError={() => {}} />
+                  <Renderer library={courtLibrary} response={result.openuiLang} isStreaming={langLines < result.openuiLang.split("\n").length} onError={() => {}} />
                 </CourtContext.Provider>
               </div>
+              <aside className="lang-stream" aria-label="OpenUI Lang printing the docket">
+                <h3>OpenUI Lang printing this docket</h3>
+                <pre>{result.openuiLang.split("\n").slice(0, langLines).join("\n")}{langLines < result.openuiLang.split("\n").length ? "\n▌" : ""}</pre>
+                <p>{result.nebius.langSource === "model" ? "Emitted by Nebius, strict-validated, locked text verified." : "Deterministic template (model Lang failed validation — disclosed, not hidden)."} Replay is line-by-line; the model response arrives in one call.</p>
+              </aside>
+              </div>
               <div className="actions">
-                <button type="button" onClick={() => drawVerdictPng(result)}>⬇️ Download verdict slip (PNG)</button>
+                <button type="button" onClick={() => setPngUrl(drawVerdictPng(result))}>🧾 Render verdict slip (PNG)</button>
                 <button type="button" onClick={async () => {
                   await navigator.clipboard.writeText(
                     `Expense Claim Court ${result.caseId}: ${result.score.verdict} (${result.score.total}/100), reimburse ${result.score.reimbursePct}%. Judge: “${result.arguments.judgeLine}”`);
                   setCopied(true);
                 }}>{copied ? "✓ Copied" : "📋 Copy verdict"}</button>
               </div>
+              {pngUrl && (
+                <figure className="png-payoff">
+                  <img src={pngUrl} alt={`Verdict slip ${result.caseId}: ${result.score.verdict} ${result.score.total}/100`} />
+                  <figcaption>Case {result.caseId} · docket {result.docketHash} · <a href={pngUrl} download={`verdict-${result.caseId}.png`}>download PNG</a></figcaption>
+                </figure>
+              )}
               <details className="lang-proof">
                 <summary>Proof: the OpenUI Lang that rendered this receipt ({result.nebius.langSource === "model" ? "emitted by Nebius" : "deterministic template"})</summary>
                 <pre>{result.openuiLang}</pre>

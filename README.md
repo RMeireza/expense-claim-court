@@ -43,7 +43,7 @@ Claim text is PII-redacted server-side (emails, phone numbers, card numbers, SSN
 
 ```bash
 npm install
-npm test          # 23 unit/integration + adversarial tests, no keys needed
+npm test          # 24 unit/integration + adversarial tests, no keys needed
 npm run build     # production build
 ```
 
@@ -113,6 +113,6 @@ MIT licensed. Forensic theater, not accounting advice.
 
 ## Gallery captions
 1. Thermal-receipt courtroom — Nebius argues, deterministic code stamps DENIED 40/100
-2. Monid live evidence with real $0.0040 cost receipt, price-checked under a $0.01 cap
-3. Proof panel: the OpenUI Lang Nebius emitted, printed by the renderer
+2. EXHIBIT A: Monid tool + query + returned snippet + real metered cost, price-checked under a $0.01 cap
+3. OpenUI Lang prints line by line beside the receipt it renders; deductions sum audibly to the score
 4. Downloadable PNG verdict slip

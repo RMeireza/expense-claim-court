@@ -56,11 +56,12 @@ const ScoreBoard = defineComponent({
       <div className="receipt-block score-board">
         <h3>{props.label}</h3>
         {c.score.breakdown.map((l, i) => (
-          <div className="score-line" key={i}>
-            <span>{l.label}</span>
+          <div className={`score-line ${l.points < 0 ? "deduct" : ""}`} key={i}>
+            <span>{l.label}{/Live evidence/.test(l.label) ? " [Exhibit A]" : ""}</span>
             <span>{l.points > 0 ? `+${l.points}` : l.points}</span>
           </div>
         ))}
+        <p className="score-equation">{c.score.breakdown.map((l) => (l.points > 0 ? `+${l.points}` : `${l.points}`)).join(" ")} = {c.score.total}/100<br />LLM argues. Deterministic engine scores.</p>
         <div className="score-line total"><span>SCORE</span><span>{c.score.total} / 100</span></div>
         <p className="receipt-meta">
           Evidence via Monid ({c.evidence.provider} {c.evidence.endpoint}): {c.evidence.status}

@@ -87,10 +87,10 @@ export function createCourt({
   }
 
   async function monidEvidence(query) {
-    const base = { provider: EVIDENCE.provider, endpoint: EVIDENCE.endpoint, quotedCostUsd: EVIDENCE.quotedCostUsd,
+    const base = { tool: `Monid gateway → ${EVIDENCE.provider} ${EVIDENCE.endpoint}`, provider: EVIDENCE.provider, endpoint: EVIDENCE.endpoint, query: clean(query, 140), quotedCostUsd: EVIDENCE.quotedCostUsd,
       priceCapUsd: MONID_PRICE_CAP_USD, capScope: "per hearing, total", maxCallsPerHearing: MONID_MAX_CALLS_PER_HEARING,
       capEnforcement: "pre-flight: inspected price checked before the single run call is dispatched" };
-    if (!monidKey) return { ...base, status: "DEMO", summary: "Monid not run: no MONID_API_KEY on server (demo mode).", actualCostUsd: null, resultCount: 0, evidencePoints: 0, latencyMs: null };
+    if (!monidKey) return { ...base, status: "DEMO", callId: null, snippet: "", titles: [], summary: "Monid not run: no MONID_API_KEY on server (demo mode).", actualCostUsd: null, resultCount: 0, evidencePoints: 0, latencyMs: null };
     const started = now();
     const auth = { authorization: `Bearer ${monidKey}` };
     try {
@@ -110,9 +110,11 @@ export function createCourt({
       const results = Array.isArray(output?.results) ? output.results
         : Array.isArray(output) ? output : [];
       const titles = results.slice(0, 3).map((r) => clean(r?.title ?? r?.name ?? "", 90)).filter(Boolean);
+      const snippet = clean(results.map((r) => r?.snippet ?? r?.description ?? r?.summary ?? "").find(Boolean) ?? titles[0] ?? "", 180);
+      const callId = clean(run.data?.id ?? run.data?.runId ?? run.data?.run_id ?? run.data?.requestId ?? run.data?.request_id ?? run.data?.result?.id ?? "", 80) || null;
       const resultCount = results.length;
       return {
-        ...base, status: "VERIFIED", inspectedCostUsd: price.amountUsd, actualCostUsd,
+        ...base, status: "VERIFIED", callId, snippet, titles, inspectedCostUsd: price.amountUsd, actualCostUsd,
         costSource: actualCostUsd === null ? "not reported by provider (no estimate shown)" : "provider-reported billed cost",
         latencyMs: now() - started, resultCount,
         evidencePoints: resultCount >= 3 ? 5 : resultCount >= 1 ? 2 : 0,
@@ -121,7 +123,7 @@ export function createCourt({
           : "Live search returned no corroborating results.",
       };
     } catch (e) {
-      return { ...base, status: "FALLBACK", partialEvidence: true, fallbackReason: clean(e.message, 80),
+      return { ...base, status: "FALLBACK", callId: null, snippet: "", titles: [], partialEvidence: true, fallbackReason: clean(e.message, 80),
         summary: "Partial evidence: live lookup blocked or unavailable (cap, rate limit, or outage); court proceeded without it. No evidence points awarded, no run dispatched past the cap.",
         actualCostUsd: null, costSource: "no charge dispatched by this app past pre-flight cap", resultCount: 0, evidencePoints: 0, latencyMs: now() - started };
     }

@@ -263,3 +263,22 @@ test("model Lang prop match accepts spacing/escaping, rejects paraphrase", async
   assert.equal(body.nebius.langStatus, "model-emitted-valid");
   assert.equal(body.nebius.langSource, "model");
 });
+
+test("Exhibit A evidence strip: tool/query/snippet/cost/call id exposed, honest when absent", async () => {
+  const fetchImpl = async (url) => {
+    const json = (data) => ({ status: 200, json: async () => data });
+    if (url.endsWith("/v1/inspect")) return json({ price: { type: "PER_CALL", amount: { value: 0.004, currency: "USD" } } });
+    if (url.endsWith("/v1/run")) return json({ id: "run_abc123", output: { results: [{ title: "Dinner policy", snippet: "Alcohol is not reimbursable." }] }, billing: { reportedCost: { currency: "USD", value: 4000, unit: "MICRO_DOLLAR" } } });
+    throw new Error("unexpected " + url);
+  };
+  const court = createCourt({ nebiusKey: "", monidKey: "k", fetchImpl });
+  const { body } = await court.hear(PRESETS[1].text);
+  assert.match(body.evidence.tool, /Monid gateway/);
+  assert.match(body.evidence.query, /typical price/);
+  assert.equal(body.evidence.snippet, "Alcohol is not reimbursable.");
+  assert.equal(body.evidence.callId, "run_abc123");
+  assert.equal(body.evidence.actualCostUsd, 0.004);
+  const demo = await createCourt({ nebiusKey: "", monidKey: "", fetchImpl: async () => { throw new Error("no net"); } }).hear(PRESETS[1].text);
+  assert.equal(demo.body.evidence.callId, null);
+  assert.equal(demo.body.evidence.snippet, "");
+});
