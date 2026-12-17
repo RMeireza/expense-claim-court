@@ -148,6 +148,8 @@ export default function App() {
                 <summary>Proof: the OpenUI Lang that rendered this receipt ({result.nebius.langSource === "model" ? "emitted by Nebius" : "deterministic template"})</summary>
                 <pre>{result.openuiLang}</pre>
                 <p>Lang status: {result.nebius.langStatus} · Nebius {result.nebius.status}
+                  {result.nebius.model ? ` · model ${result.nebius.model}` : ""}
+                  {result.nebius.error ? ` · error: ${result.nebius.error}` : ""}
                   {result.nebius.latencyMs != null ? ` · ${result.nebius.latencyMs}ms` : ""}
                   {result.nebius.usage ? ` · tokens ${result.nebius.usage.prompt_tokens ?? "?"}+${result.nebius.usage.completion_tokens ?? "?"}` : ""}
                   {" "}· Monid cap {result.evidence.capScope}, {result.evidence.capEnforcement}

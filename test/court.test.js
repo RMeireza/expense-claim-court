@@ -210,3 +210,28 @@ test("lockArguments strips ruling prose", () => {
   assert.ok(!/DENIED|35\/100/.test(locked.judgeLine));
   assert.ok(!/APPROVE|100\/100/.test(locked.prosecution));
 });
+
+test("Nebius http error surfaces sanitized, no key leak, no retry on auth", async () => {
+  let calls = 0;
+  const fetchImpl = async () => { calls++; return { status: 401, json: async () => ({ error: { code: "invalid_api_key", message: "bad key Bearer secretkey123456" } }) }; };
+  const court = createCourt({ nebiusKey: "secretkey123456", monidKey: "", fetchImpl });
+  const { body } = await court.hear(PRESETS[1].text);
+  assert.equal(calls, 1);
+  assert.equal(body.nebius.status, "FALLBACK");
+  assert.match(body.nebius.error, /nebius-http-401 invalid_api_key/);
+  assert.ok(!body.nebius.error.includes("secretkey123456"));
+});
+
+test("Nebius model-not-found retries documented alternate model", async () => {
+  const seen = [];
+  const fetchImpl = async (url, opts) => {
+    const model = JSON.parse(opts.body).model; seen.push(model);
+    if (seen.length === 1) return { status: 404, json: async () => ({ error: { code: "model_not_found", message: "model not found" } }) };
+    return { status: 200, json: async () => ({ model, choices: [{ message: { content: JSON.stringify({ category: "meals", judgeLine: "Order.", prosecution: "P.", defense: "D.", openuiLang: "junk" }) } }] }) };
+  };
+  const court = createCourt({ nebiusKey: "k", monidKey: "", fetchImpl });
+  const { body } = await court.hear(PRESETS[1].text);
+  assert.equal(seen.length, 2);
+  assert.equal(body.nebius.status, "VERIFIED");
+  assert.equal(body.nebius.model, "meta-llama/Meta-Llama-3.1-70B-Instruct");
+});

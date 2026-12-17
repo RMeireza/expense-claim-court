@@ -51,6 +51,16 @@ export function parseReportedCostUsd(data) {
 }
 
 const clean = (s, max = 300) => String(s ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, max);
+// Sanitized upstream error for proof panel: status + provider code/message,
+// never keys/tokens. Live 2026-12-17: Nebius FALLBACK with error stored in
+// API body but invisible in UI, so root cause was undiagnosable from phone.
+export function sanitizeUpstreamError(e, secrets = []) {
+  let s = clean(e?.message ?? e, 220);
+  for (const secret of secrets) if (secret) s = s.split(secret).join("[redacted]");
+  return s.replace(/Bearer\s+\S+/gi, "Bearer [redacted]")
+    .replace(/\b(sk|api[_-]?key)[-_][A-Za-z0-9_-]{8,}\b/gi, "[redacted]");
+}
+const NEBIUS_FALLBACK_MODELS = ["meta-llama/Meta-Llama-3.1-70B-Instruct", "meta-llama/Meta-Llama-3.1-8B-Instruct-fast"];
 
 export function createCourt({
   nebiusKey = process.env.NEBIUS_API_KEY,
@@ -132,20 +142,42 @@ export function createCourt({
       'stamp = VerdictStamp("The court has ruled")',
     ].join("\n");
     const started = now();
-    const res = await call(`${nebiusBase}/chat/completions`, {
-      headers: { authorization: `Bearer ${nebiusKey}` }, timeoutMs: 20000,
-      body: {
-        model: nebiusModel, temperature: 0.6, max_tokens: 700,
-        messages: [
-          { role: "system", content: system },
-          { role: "user", content: `<claim>${claimText}</claim>\nLive evidence summary: ${evidenceSummary}` },
-        ],
-      },
-    });
-    if (res.status !== 200) throw new Error(`nebius-http-${res.status}`);
+    // Docs-verified 2026-12-17: base https://api.tokenfactory.nebius.com/v1,
+    // POST /chat/completions, model meta-llama/Llama-3.3-70B-Instruct.
+    // On model-not-found (400/404) only, retry documented alternates;
+    // auth/quota errors surface immediately, no retry storm.
+    const models = [nebiusModel, ...NEBIUS_FALLBACK_MODELS.filter((m) => m !== nebiusModel)];
+    let res = null, usedModel = nebiusModel;
+    for (const model of models) {
+      usedModel = model;
+      try {
+        res = await call(`${nebiusBase}/chat/completions`, {
+          headers: { authorization: `Bearer ${nebiusKey}` }, timeoutMs: 20000,
+          body: {
+            model, temperature: 0.6, max_tokens: 700,
+            messages: [
+              { role: "system", content: system },
+              { role: "user", content: `<claim>${claimText}</claim>\nLive evidence summary: ${evidenceSummary}` },
+            ],
+          },
+        });
+      } catch (e) {
+        throw new Error(`nebius-network: ${e?.name === "AbortError" ? "timeout-20s" : clean(e?.message, 120)}`);
+      }
+      if (res.status === 200) break;
+      const upstream = res.data?.error;
+      const detail = clean(upstream?.code ?? upstream?.type ?? "", 60);
+      const message = clean(upstream?.message ?? "", 140);
+      const modelMissing = (res.status === 400 || res.status === 404) && /model/i.test(detail + message);
+      if (!modelMissing || model === models[models.length - 1]) {
+        throw new Error(`nebius-http-${res.status}${detail ? ` ${detail}` : ""}${message ? `: ${message}` : ""} (model ${model})`);
+      }
+    }
     const content = res.data?.choices?.[0]?.message?.content ?? "";
     const jsonText = content.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
-    const parsed = JSON.parse(jsonText);
+    let parsed;
+    try { parsed = JSON.parse(jsonText); }
+    catch { throw new Error(`nebius-parse: model ${usedModel} returned non-JSON (${clean(content, 80)})`); }
     return {
       category: CATEGORIES.includes(parsed.category) ? parsed.category : "other",
       judgeLine: clean(parsed.judgeLine, 140),
@@ -165,7 +197,7 @@ export function createCourt({
     const evidence = await monidEvidence(`${claimText.replace(/\$[\d,.]+/g, "").slice(0, 90)} typical price expense policy`);
     let nebius = null, nebiusError = null;
     try { nebius = await nebiusArguments(claimText, evidence.summary); }
-    catch (e) { nebiusError = clean(e.message, 80); }
+    catch (e) { nebiusError = sanitizeUpstreamError(e, [nebiusKey, monidKey]); }
 
     const dupKey = duplicateKey(claimText);
     const duplicate = docketLedger.has(dupKey);
