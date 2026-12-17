@@ -19,7 +19,7 @@ claim text ──► PII redaction (email / phone / card / id stripped server-si
 ```
 
 ### Nebius (reasoning + OpenUI Lang inference)
-- Server calls Nebius Token Factory's OpenAI-compatible `POST /v1/chat/completions` (`NEBIUS_API_KEY`, optional `NEBIUS_MODEL` / `NEBIUS_BASE_URL`; default model `meta-llama/Llama-3.3-70B-Instruct`).
+- Server calls Nebius Token Factory's OpenAI-compatible `POST /v1/chat/completions` (`NEBIUS_API_KEY`, optional `NEBIUS_MODEL` / `NEBIUS_BASE_URL`; default model `zai-org/GLM-5.4`, default regional base `https://api.tokenfactory.eu-south1.nebius.com/v1`).
 - The model returns JSON: category, judge line, prosecution, defense, and `openuiLang` — OpenUI Lang in the exact component shape of this app's library (`CourtReceipt`, `JudgeLine`, `ChargeLine`, `ArgumentLine`, `ScoreBoard`, `VerdictStamp`).
 - Model Lang is validated (required components, no URLs, size cap). Invalid Lang falls back to a deterministic template carrying the model's arguments; the receipt's proof panel says which source rendered it.
 - The model never states a score, verdict, or amount, and Lang props carry text only: every number on the receipt is read by components from authoritative server state.
@@ -53,8 +53,8 @@ Deploy on Vercel (framework: Vite; `api/court.js` is the serverless endpoint). T
 |---|---|---|
 | `NEBIUS_API_KEY` | for live mode | Nebius Token Factory key |
 | `MONID_API_KEY` | for live mode | Monid API key |
-| `NEBIUS_MODEL` | optional | default `meta-llama/Llama-3.3-70B-Instruct` |
-| `NEBIUS_BASE_URL` | optional | default `https://api.tokenfactory.nebius.com/v1` |
+| `NEBIUS_MODEL` | optional | default `zai-org/GLM-5.4` |
+| `NEBIUS_BASE_URL` | optional | default `https://api.tokenfactory.eu-south1.nebius.com/v1` (eu-south1 processing region per console; global `https://api.tokenfactory.nebius.com/v1` also routes) |
 
 Redeploy after adding variables. Without them the deployed app runs in labeled demo mode.
 

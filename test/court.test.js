@@ -77,7 +77,7 @@ test("live mode: Monid inspect+run and Nebius Lang, real reported cost", async (
     if (url.endsWith("/v1/inspect")) return json({ price: { type: "PER_CALL", amount: { value: 0.004, currency: "USD" } } });
     if (url.endsWith("/v1/run")) return json({ output: { results: [{ title: "Taxi fare guide" }, { title: "Airport transfer prices" }, { title: "Expense policy" }] }, billing: { reportedCost: { currency: "USD", value: 4000, unit: "MICRO_DOLLAR" } } });
     if (url.endsWith("/chat/completions")) return json({
-      model: "meta-llama/Llama-3.3-70B-Instruct",
+      model: "zai-org/GLM-5.4",
       usage: { prompt_tokens: 300, completion_tokens: 180 },
       choices: [{ message: { content: JSON.stringify({
         category: "transport", judgeLine: "The meter ran, the receipt agrees.",
@@ -233,5 +233,5 @@ test("Nebius model-not-found retries documented alternate model", async () => {
   const { body } = await court.hear(PRESETS[1].text);
   assert.equal(seen.length, 2);
   assert.equal(body.nebius.status, "VERIFIED");
-  assert.equal(body.nebius.model, "meta-llama/Meta-Llama-3.1-70B-Instruct");
+  assert.equal(body.nebius.model, "zai-org/GLM-5.3-Flash");
 });

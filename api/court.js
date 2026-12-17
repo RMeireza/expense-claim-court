@@ -12,7 +12,8 @@ import {
 
 const MONID_BASE = "https://api.monid.ai";
 const EVIDENCE = { provider: "keenable", endpoint: "/v1/search", quotedCostUsd: 0.004 };
-export const DEFAULT_NEBIUS_MODEL = "meta-llama/Llama-3.3-70B-Instruct";
+export const DEFAULT_NEBIUS_MODEL = "zai-org/GLM-5.4";
+export const DEFAULT_NEBIUS_BASE_URL = "https://api.tokenfactory.eu-south1.nebius.com/v1";
 
 function numericAmount(v) {
   if (v === null || v === undefined || v === "") return undefined;
@@ -60,13 +61,13 @@ export function sanitizeUpstreamError(e, secrets = []) {
   return s.replace(/Bearer\s+\S+/gi, "Bearer [redacted]")
     .replace(/\b(sk|api[_-]?key)[-_][A-Za-z0-9_-]{8,}\b/gi, "[redacted]");
 }
-const NEBIUS_FALLBACK_MODELS = ["meta-llama/Meta-Llama-3.1-70B-Instruct", "meta-llama/Meta-Llama-3.1-8B-Instruct-fast"];
+const NEBIUS_FALLBACK_MODELS = ["zai-org/GLM-5.3-Flash", "deepseek-ai/DeepSeek-V4.1-Flash-1017-fast"];
 
 export function createCourt({
   nebiusKey = process.env.NEBIUS_API_KEY,
   monidKey = process.env.MONID_API_KEY,
   nebiusModel = process.env.NEBIUS_MODEL || DEFAULT_NEBIUS_MODEL,
-  nebiusBase = (process.env.NEBIUS_BASE_URL || "https://api.tokenfactory.nebius.com/v1").replace(/\/$/, ""),
+  nebiusBase = (process.env.NEBIUS_BASE_URL || DEFAULT_NEBIUS_BASE_URL).replace(/\/$/, ""),
   fetchImpl = fetch,
   now = () => Date.now(),
 } = {}) {
@@ -142,8 +143,10 @@ export function createCourt({
       'stamp = VerdictStamp("The court has ruled")',
     ].join("\n");
     const started = now();
-    // Docs-verified 2026-12-17: base https://api.tokenfactory.nebius.com/v1,
-    // POST /chat/completions, model meta-llama/Llama-3.3-70B-Instruct.
+    // Docs-verified 2026-12-17 (docs.tokenfactory.nebius.com/public-serverless):
+    // regional base https://api.tokenfactory.<region>.nebius.com/v1/; console
+    // screenshot shows GLM-5.4 processing in eu-south1, model id zai-org/GLM-5.4.
+    // Llama ids 404 model_not_found live (retired from serverless catalog).
     // On model-not-found (400/404) only, retry documented alternates;
     // auth/quota errors surface immediately, no retry storm.
     const models = [nebiusModel, ...NEBIUS_FALLBACK_MODELS.filter((m) => m !== nebiusModel)];
@@ -154,7 +157,7 @@ export function createCourt({
         res = await call(`${nebiusBase}/chat/completions`, {
           headers: { authorization: `Bearer ${nebiusKey}` }, timeoutMs: 20000,
           body: {
-            model, temperature: 0.6, max_tokens: 700,
+            model, temperature: 0.6, max_tokens: 2000,
             messages: [
               { role: "system", content: system },
               { role: "user", content: `<claim>${claimText}</claim>\nLive evidence summary: ${evidenceSummary}` },
