@@ -4,7 +4,7 @@
 
 Built for **Burn The Chat: the OpenUI Buildathon — Wildcard track** ("put OpenUI somewhere surprising; web and mobile count too; OpenUI as the UI or the inference format; runs live, no mockups"). The surprising surface here is a receipt printer: the model's answer is not a chat bubble, it is a court docket that physically prints, line by line, and gets stamped.
 
-![Demo-mode receipt](proof-demo-receipt.png)
+Live: https://expense-claim-court.vercel.app
 
 ## How it works
 
@@ -43,7 +43,7 @@ Claim text is PII-redacted server-side (emails, phone numbers, card numbers, SSN
 
 ```bash
 npm install
-npm test          # 19 unit/integration + adversarial tests, no keys needed
+npm test          # 23 unit/integration + adversarial tests, no keys needed
 npm run build     # production build
 ```
 
@@ -110,3 +110,9 @@ MIT licensed. Forensic theater, not accounting advice.
   cold starts/incognito reset it. Disclosed in every response.
 - **Scope.** Structured/pasted claim text only, no receipt-photo OCR. USD and
   IDR amounts parsed in integer minor units (Rp 250.000 = 250000).
+
+## Gallery captions
+1. Thermal-receipt courtroom — Nebius argues, deterministic code stamps DENIED 40/100
+2. Monid live evidence with real $0.0040 cost receipt, price-checked under a $0.01 cap
+3. Proof panel: the OpenUI Lang Nebius emitted, printed by the renderer
+4. Downloadable PNG verdict slip

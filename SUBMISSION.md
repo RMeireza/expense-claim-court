@@ -19,7 +19,7 @@ Expense Claim Court
 
 One line:
 ```
-A thermal-receipt courtroom that tries your expense claims live: Nebius argues and emits the OpenUI Lang docket, Monid brings live evidence with a real cost receipt, deterministic code stamps the verdict. https://REPLACE-WITH-DEPLOYED-URL
+A thermal-receipt courtroom that tries your expense claims live: Nebius argues and emits the OpenUI Lang docket, Monid brings live evidence with a real cost receipt, deterministic code stamps the verdict. https://expense-claim-court.vercel.app
 ```
 
 Track: Wildcard · Bonus: Best Use of Monid (select it) · Leaderboard: keep selected (Hottest Build)
@@ -35,7 +35,7 @@ My second @openuidev Burn The Chat build: Expense Claim Court 🧾⚖️
 
 A receipt printer that tries your expense claims. Nebius argues + emits the OpenUI Lang docket, Monid brings live evidence with a real cost receipt, deterministic code stamps DENIED on that $380 champagne dinner.
 
-Try it: https://REPLACE-WITH-DEPLOYED-URL
+Try it: https://expense-claim-court.vercel.app
 ```
 
 ## Azeriem's exact minimal taps, one step at a time
@@ -48,6 +48,6 @@ Try it: https://REPLACE-WITH-DEPLOYED-URL
 7. Post the X draft with the demo video, then verify the entry shows as counted.
 
 ## Verification state at pack time
-- `npm test`: 19/19 pass (scoring, redaction, Lang validation, Monid price/cost shapes, demo/live/fallback, plus adversarial: prompt injection, PII egress spy, cap-trip partial evidence, malformed Lang, duplicate normalization, IDR minor-unit parsing).
+- `npm test`: 23/23 pass (scoring, redaction, Lang validation, Monid price/cost shapes, demo/live/fallback, plus adversarial: prompt injection, PII egress spy, cap-trip partial evidence, malformed Lang, duplicate normalization, IDR minor-unit parsing).
 - `npm run build`: production build passes.
-- Visual: `proof-demo-receipt.png` — demo-mode receipt rendered end-to-end (DENIED stamp, breakdown, honest DEMO labeling). Live Nebius/Monid not yet exercised: keys are azeriem's to add in Vercel; first live hearing is step 4 above.
+- Visual: `proof-demo-receipt.png` — demo-mode receipt rendered end-to-end (DENIED stamp, breakdown, honest DEMO labeling). LIVE verified Dec 17: Nebius zai-org/GLM-5.4 + Monid actual cost $0.0040, DENIED 40/100.
